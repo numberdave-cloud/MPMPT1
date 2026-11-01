@@ -1,5 +1,29 @@
 # Dinner Engine — handoff
 
+## Session note - 1 Nov 2026 (Recipe add: r290 Pressure Cooker Pho Ga)
+
+Recipe add (type A), no rebuild (pure data add). Added r290 Pressure Cooker Pho Ga from Serious Eats
+(J. Kenji Lopez-Alt, 30-Minute Pressure Cooker Pho Ga); ref holds the seriouseats.com page URL. Dave sent a
+share.google link and corrected the source to Serious Eats. Catalogue 289 to 290, r001 to r290; next free r291.
+Three copies verified in sync before (289) and after (290), deep-checked.
+
+Decisions:
+- serves "4" taken from the "4 servings pho noodles" line; the page prints no explicit serves.
+- cookMin 45, derived (page frames it as 30 minutes with multitasking; the full method was not fetchable so
+  timings are estimated): char onion/ginger ~7, toast spices ~1, come to pressure ~10, 20 min high pressure,
+  release/shred/season ~5. Noodles and garnish prep run concurrently and are not added.
+- Ingredient list taken from two agreeing copies (justapinch, copymethat) of the Serious Eats recipe; method
+  steps were not in the fetched text, so cook timings are estimates, not transcribed.
+- Folds: canola/veg oil -> vegetable oil (staple); pho noodles -> rice noodles; Thai chillies -> bird's eye
+  chilli; rock/raw sugar -> raw sugar. Broth + garnish onion summed to onion q3; cilantro (broth bunch +
+  garnish) folded to one coriander line. Garnish herbs/chilli/hoisin/sriracha left unquantified (to taste).
+- fish sauce 1/4 cup recorded 62.5 ml (metric cup rule). Water (broth) omitted: it is a suppressed staple and
+  the exact amount was not in the fetched text, so not invented.
+- New vocab item: raw sugar (no existing raw/rock sugar; palm sugar exists but is distinct).
+- Seasonal tags use existing keys only (coriander, basil, mint, lime, chilli). No new produce keys; no open
+  produce flags from this add.
+
+
 ## Session note - 22 Oct 2026 (Recipe add: r289 Beef Stroganoff Stew, Instant Pot)
 
 Recipe add (type A), no rebuild (pure data add). Added r289 Beef Stroganoff Stew (Instant Pot) from the
