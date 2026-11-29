@@ -474,8 +474,6 @@ All five display sites now call it, so they cannot drift apart again:
 - **r157** page still to confirm. **r271** page still to confirm.
 - **r298** (The Food Lab, p.214): recipe title was missing from the pasted Google Lens text.
   Name "Broccoli Parmesan Soup with Croutons" is a placeholder; confirm against the book.
-- **r301** (The Food Lab, p.249): Pastis quantity lost in the Google Lens scan (text read just "cup").
-  Stored with q/u blank; confirm against the book.
 - r299-r303 refs use the page footer printed after each recipe in the scan; a recipe may start on the page before.
 - The 11 HelloFresh recipes drafted in an earlier session were never committed. r272 and r273
   took the next free IDs, so if that batch comes back it starts at r274.
