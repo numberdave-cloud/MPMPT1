@@ -1189,10 +1189,9 @@ CURRENT LIVE COMMIT: this 7 Jul 2026 third pass (By section shop grouping; super
   as full cook time including unattended cooking. The app's purpose is good midweek meals, and
   seeing at a glance that a dish takes hours is enough to rule it out for a weeknight. Do not
   propose a passive-time field again.
-- REMAINING (the last real feature): item 2 defrost reminder. Plan: generate a calendar event / .ics
-  "Defrost [meal]" for a planned freezer meal. The in-app "Defrost X tonight" nudge already exists on
-  the Tonight card (defrostTomorrow uses [...weeks[0],...weeks[1]] to find tomorrow's freezer dish).
-  DECISION PENDING from Dave: when the nudge/event fires (evening before vs morning of). Not built.
+- DROPPED by Dave (29 Nov 2026): item 2 defrost calendar event / .ics. The existing in-app
+  "Defrost X tonight" nudge on the Tonight card stays as it is. Do not propose it again.
+- Backlog is now empty. No outstanding feature work.
 - Default freezer shelf life chosen by Dave: 6 months (already the app default).
 
 ## Data pending Dave's book lookup (still "(page to confirm)")
