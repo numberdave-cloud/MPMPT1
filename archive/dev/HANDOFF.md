@@ -474,7 +474,8 @@ All five display sites now call it, so they cannot drift apart again:
 - **r157** page still to confirm. **r271** page still to confirm.
 - **r298** (The Food Lab, p.214): recipe title was missing from the pasted Google Lens text.
   Name "Broccoli Parmesan Soup with Croutons" is a placeholder; confirm against the book.
-- **r304** chilli powder stored as 0.25 cup: the scan read "4 cup", taken as 1/4 cup. Confirm.
+- **r321** peperoncini stored as 0.25 cup: the scan read "4 cup", taken as 1/4 cup. Confirm.
+- Food Lab pestos (pp.709-711) not added: sauces, not dinners. Waiting on Dave.
 - r299-r303 refs use the page footer printed after each recipe in the scan; a recipe may start on the page before.
 - The 11 HelloFresh recipes drafted in an earlier session were never committed. r272 and r273
   took the next free IDs, so if that batch comes back it starts at r274.
