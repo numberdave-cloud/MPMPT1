@@ -475,7 +475,7 @@ All five display sites now call it, so they cannot drift apart again:
 - **r298** (The Food Lab, p.214): recipe title was missing from the pasted Google Lens text.
   Name "Broccoli Parmesan Soup with Croutons" is a placeholder; confirm against the book.
 - **r321** peperoncini stored as 0.25 cup: the scan read "4 cup", taken as 1/4 cup. Confirm.
-- Food Lab pestos (pp.709-711) not added: sauces, not dinners. Waiting on Dave.
+- r323-r327 Food Lab pestos: source "serves" is "makes about 1 1/2 cups, serving 4", stored as "4". 500 g pasta added to each on Dave's instruction so they work as dinners.
 - r299-r303 refs use the page footer printed after each recipe in the scan; a recipe may start on the page before.
 - The 11 HelloFresh recipes drafted in an earlier session were never committed. r272 and r273
   took the next free IDs, so if that batch comes back it starts at r274.
