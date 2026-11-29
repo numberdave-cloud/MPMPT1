@@ -477,9 +477,6 @@ All five display sites now call it, so they cannot drift apart again:
 - r299-r303 refs use the page footer printed after each recipe in the scan; a recipe may start on the page before.
 - The 11 HelloFresh recipes drafted in an earlier session were never committed. r272 and r273
   took the next free IDs, so if that batch comes back it starts at r274.
-- Backlog item **passive-time fields** is the real fix for slow-cooker and pressure-cooker
-  dishes: an 8 hr 45 total still sorts and reads as the longest thing in the catalogue when
-  almost all of it is unattended.
 
 ### Verify on the Galaxy
 
@@ -1188,10 +1185,10 @@ CURRENT LIVE COMMIT: this 7 Jul 2026 third pass (By section shop grouping; super
 - DONE: items 1, 4, 5, 7, 8, 9, 10, 11, plus the seasonal-slot autofill fix and the two UI tweaks
   (close-x, show ref).
 - DROPPED by Dave: item 6 (cooked log) — "don't care about it".
-- PARKED by Dave: item 3 (structured recipe data, e.g. passive time). Would power "start the night
-  before" soak/marinate nudges (the fresh-cooking sibling of the defrost reminder). A field is inert
-  until a feature reads it, and populating it means re-reading all 163 methods, so only build on a
-  concrete need.
+- DROPPED by Dave (29 Nov 2026): item 3 (structured recipe data, e.g. passive time). cookMin stays
+  as full cook time including unattended cooking. The app's purpose is good midweek meals, and
+  seeing at a glance that a dish takes hours is enough to rule it out for a weeknight. Do not
+  propose a passive-time field again.
 - REMAINING (the last real feature): item 2 defrost reminder. Plan: generate a calendar event / .ics
   "Defrost [meal]" for a planned freezer meal. The in-app "Defrost X tonight" nudge already exists on
   the Tonight card (defrostTomorrow uses [...weeks[0],...weeks[1]] to find tomorrow's freezer dish).
