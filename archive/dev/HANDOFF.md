@@ -1,5 +1,35 @@
 # Dinner Engine — handoff
 
+## Session note - 3 Dec 2026 (Stored > Recipe Index tab)
+
+App change (type B), esbuild rebuild + splice. Catalogue untouched at 327, r001 to r327; recipes.json and the
+jsx CATALOGUE checked deep-equal before building. Committed archive/dev/dinner-engine.jsx,
+archive/meal-planner/index.html and archive/dev/HANDOFF.md together.
+
+### What and why
+Dave wanted a browsable index of the whole catalogue. New fifth tab on the Stored page, after Preserves:
+"Recipe Index". Four views picked by chips: Number (r001 up), Book, Name (A to Z with letter headers, leading
+quote marks ignored) and Ingredient. A search box filters recipes by name, ID or book, or the ingredient list
+in Ingredient view. Tapping a recipe expands its ref and full ingredient list (staples greyed), same look as a
+preserve task. Read-only: no plan or shop actions from the index.
+
+- Book view: the book is derived from ref by recipeSource(). Page numbers and "(page to confirm)" are stripped;
+  web refs (URL or "Site (domain)") group by site through WEB_SOURCE_NAMES, so all RecipeTin Eats web recipes
+  sit together, separate from the Tonight book. Books first, then Websites, each A to Z; recipes inside a book
+  run by page. A new web domain not in WEB_SOURCE_NAMES shows as the bare domain: add it to the map.
+- Ingredient view: every non-staple item name (585 at build). Tap one for its recipes, heaviest use first (Dave
+  chose this reading of "sorted by weight"). g, kg, ml, l and litre are summed as grams (ml treated as g);
+  other units (cup, can, clove, bare counts) sort after, grouped by unit, biggest count first; unquantified last.
+  The amount shows on the right of each row.
+- All derived once at module load in RECIPE_INDEX (from CATALOGUE). New state: indexMode, indexQuery, indexOpen,
+  indexBook, indexIng (ephemeral, reset on reload).
+- The Stored tab pill now scrolls sideways (class de-noscroll, scrollbar hidden) because five tabs overflow a
+  phone width.
+
+### Verify on the Galaxy
+Fully close and reopen the PWA. Check the Stored tab row swipes sideways to reach Freezer and Recipe Index, and
+that the long ingredient list scrolls smoothly.
+
 ## Session note - 1 Nov 2026 (Recipe add: r290 Pressure Cooker Pho Ga)
 
 Recipe add (type A), no rebuild (pure data add). Added r290 Pressure Cooker Pho Ga from Serious Eats

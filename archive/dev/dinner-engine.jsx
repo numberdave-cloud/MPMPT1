@@ -210,6 +210,58 @@ function cookLiteralWords(words){ return words.filter(w=>!CAT_TRIGGER[w]); }
 // "white rice" and "tomato puree" no longer matches fresh tomatoes on a single shared word.
 function ingMatchesUseUp(x, litWords, catMembers){ if(!x.i) return false; if(!litWords.length) return catMembers.has(x.i.toLowerCase()); const toks=cookIngTokens(x.i); return litWords.every(w=>toks.has(w)); }
 function dishUsesUseUp(dish, useUpName){ const words=cookContentWords(useUpName); if(!words.length) return false; const cm=useUpCatMembers(words); const lit=cookLiteralWords(words); return dish.ings.some(x=>ingMatchesUseUp(x,lit,cm)); }
+/* ---------- recipe index (Stored > Recipe Index) ---------- */
+// Read-only views of CATALOGUE: by number, by book, by name, and by ingredient (heaviest use first).
+// The "book" is derived from ref: page numbers and "(page to confirm)" are stripped, and web refs
+// (a URL, or "Site (domain)") are grouped by site so every RecipeTin Eats web recipe sits together.
+const WEB_SOURCE_NAMES = { "recipetineats.com":"RecipeTin Eats", "seriouseats.com":"Serious Eats", "gourmettraveller.com.au":"Gourmet Traveller", "americastestkitchen.com":"America's Test Kitchen", "bonappetit.com":"Bon Appetit", "theguardian.com":"The Guardian", "hot-thai-kitchen.com":"Hot Thai Kitchen", "taste.com.au":"taste.com.au", "cooking.nytimes.com":"NYT Cooking", "womensweeklyfood.com.au":"Women's Weekly Food", "hellofresh.com.au":"HelloFresh", "nigella.com":"Nigella" };
+function recipeSource(ref){
+  const s=(ref||"").trim();
+  let dom=null;
+  if(/^https?:\/\//i.test(s)){ try{ dom=new URL(s).hostname; }catch(e){ dom=null; } }
+  if(!dom){ const m=s.match(/\b((?:[a-z0-9-]+\.)+(?:com\.au|com|net|org|co\.uk))\b/i); if(m) dom=m[1]; }
+  if(dom){ dom=dom.toLowerCase().replace(/^www\./,""); return { book: WEB_SOURCE_NAMES[dom]||dom, web:true }; }
+  const book=s.replace(/\s*\(page to confirm\)\s*$/i,"").replace(/,?\s*pp?\.?\s*\d.*$/i,"").replace(/[,\s]+$/,"").trim();
+  return { book: book||"Unknown source", web:false };
+}
+function recipePage(ref){ const m=(ref||"").match(/\bpp?\.?\s*(\d+)/i); return m?parseInt(m[1],10):Infinity; }
+const INDEX_GRAMS = { g:1, kg:1000, ml:1, l:1000, litre:1000, litres:1000 }; // ml counted as grams for sorting
+function indexGrams(q,u){ const n=parseFloat(q); if(!isFinite(n)) return null; const k=(u||"").toLowerCase().trim(); return Object.prototype.hasOwnProperty.call(INDEX_GRAMS,k) ? n*INDEX_GRAMS[k] : null; }
+const RECIPE_INDEX = (()=>{
+  const recipes = CATALOGUE.map(r=>({ ...r, src: recipeSource(r.ref), page: recipePage(r.ref) }));
+  const byNum = [...recipes].sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true}));
+  const nameKey = n => n.replace(/^[^a-z0-9]+/i,"");
+  const byName = [...recipes].sort((a,b)=>nameKey(a.name).localeCompare(nameKey(b.name),undefined,{sensitivity:"base"}));
+  const bookMap = new Map();
+  for(const r of recipes){ const k=r.src.book; if(!bookMap.has(k)) bookMap.set(k,{ book:k, web:r.src.web, items:[] }); bookMap.get(k).items.push(r); }
+  const books = [...bookMap.values()].map(b=>({ ...b, items: b.items.sort((x,y)=>(x.page-y.page)||x.id.localeCompare(y.id,undefined,{numeric:true})) }))
+    .sort((a,b)=>(a.web-b.web)||a.book.localeCompare(b.book,undefined,{sensitivity:"base"}));
+  // Ingredient -> recipes using it. Staples are left out (they are in almost everything).
+  const ingMap = new Map();
+  for(const r of recipes){
+    const mine = new Map();
+    for(const x of r.ings){
+      if(!x.i || x.s) continue;
+      const key=x.i.toLowerCase().trim();
+      if(!mine.has(key)) mine.set(key,{ grams:0, weighed:false, parts:[], firstQ:null, firstU:"" });
+      const e=mine.get(key); const g=indexGrams(x.q,x.u);
+      if(g!=null){ e.grams+=g; e.weighed=true; }
+      const piece=amtPiece(x.q,x.u); if(piece) e.parts.push(piece);
+      if(e.firstQ==null && x.q){ e.firstQ=parseFloat(x.q); e.firstU=(x.u||"").toLowerCase(); }
+    }
+    for(const [key,e] of mine){
+      if(!ingMap.has(key)) ingMap.set(key,{ name:key, uses:[] });
+      ingMap.get(key).uses.push({ r, grams:e.weighed?e.grams:null, amt:e.parts.join(" + "), q:e.firstQ, u:e.firstU });
+    }
+  }
+  // Heaviest first: weighed amounts (g, kg, ml, l) by total grams, then other units grouped by unit
+  // and largest count first, then unquantified ("to taste") last.
+  const rank = e => e.grams!=null ? 0 : (e.q!=null && isFinite(e.q)) ? 1 : 2;
+  for(const ing of ingMap.values()) ing.uses.sort((a,b)=> (rank(a)-rank(b)) || (a.grams!=null&&b.grams!=null ? b.grams-a.grams : 0) || (rank(a)===1 ? (a.u.localeCompare(b.u)||(b.q-a.q)) : 0) || a.r.name.localeCompare(b.r.name,undefined,{sensitivity:"base"}));
+  const ingredients = [...ingMap.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}));
+  return { byNum, byName, books, ingredients };
+})();
+
 /* ---------- preserves ---------- */
 // A flagged glut matches a preserve through its hero produce keys, using the same word
 // normalisation as the cook suggestions, so "cherry tomatoes" finds a hero of "tomato".
@@ -367,6 +419,11 @@ export default function KitchenApp() {
   /* ---- weeks & todo state ---- */
   const [view, setView]           = useState("todo");
   const [storedTab, setStoredTab] = useState("freezer");
+  const [indexMode, setIndexMode] = useState("number");   // Stored > Recipe Index view: number | book | name | ingredient
+  const [indexQuery, setIndexQuery] = useState("");
+  const [indexOpen, setIndexOpen] = useState(null);        // recipe id expanded in the index
+  const [indexBook, setIndexBook] = useState(null);        // book expanded in the Book view
+  const [indexIng, setIndexIng] = useState(null);          // ingredient picked in the Ingredient view
   const [weekOffset, setWeekOffset] = useState(1);
   const [planWeek, setPlanWeek] = useState(1);   // which upcoming week (1-3) the planning wizard targets
   const [weeks, setWeeks]         = useState(() => {
@@ -1484,6 +1541,8 @@ export default function KitchenApp() {
         .de-btn { transition: filter .15s ease, background .15s ease, border-color .15s ease, transform .05s ease; cursor: pointer; }
         .de-btn:hover { filter: brightness(1.12); }
         .de-btn:active { transform: translateY(1px); }
+        .de-noscroll { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+        .de-noscroll::-webkit-scrollbar { display: none; }
         .de-link { color: ${C.ember}; text-decoration: none; border-bottom: 1px dotted ${rgba(C.ember,0.6)}; }
         .de-link:hover { border-bottom-style: solid; }
         .de-in::placeholder { color: ${C.faint}; }
@@ -2105,9 +2164,9 @@ export default function KitchenApp() {
               Things put away to eat later.
             </div>
 
-            <div style={{ display:"inline-flex", background:C.panel, border:`1px solid ${C.line}`, borderRadius:99, padding:3, marginBottom:22 }}>
-              {[["freezer","Freezer"],["staples","Staples"],["useup","Use up"],["preserves","Preserves"]].map(([k,label])=>(
-                <button key={k} className="de-btn" onClick={()=>setStoredTab(k)} style={{ border:"none", borderRadius:99, padding:"6px 14px", fontSize:12.5, fontFamily:SANS, background:storedTab===k?C.ember:"transparent", color:storedTab===k?C.onBrand:C.muted, fontWeight:storedTab===k?700:500 }}>{label}</button>
+            <div className="de-noscroll" style={{ display:"flex", width:"fit-content", maxWidth:"100%", overflowX:"auto", background:C.panel, border:`1px solid ${C.line}`, borderRadius:99, padding:3, marginBottom:22 }}>
+              {[["freezer","Freezer"],["staples","Staples"],["useup","Use up"],["preserves","Preserves"],["index","Recipe Index"]].map(([k,label])=>(
+                <button key={k} className="de-btn" onClick={()=>setStoredTab(k)} style={{ border:"none", borderRadius:99, padding:"6px 14px", fontSize:12.5, fontFamily:SANS, whiteSpace:"nowrap", flexShrink:0, background:storedTab===k?C.ember:"transparent", color:storedTab===k?C.onBrand:C.muted, fontWeight:storedTab===k?700:500 }}>{label}</button>
               ))}
             </div>
 
@@ -2282,6 +2341,135 @@ export default function KitchenApp() {
                 )}
               </div>
             )}
+
+            {storedTab==="index" && (() => {
+              const qn = indexQuery.trim().toLowerCase();
+              const matchR = r => !qn || r.name.toLowerCase().includes(qn) || r.id.toLowerCase().includes(qn) || r.src.book.toLowerCase().includes(qn);
+              const recipeRow = (r, right) => {
+                const open = indexOpen===r.id;
+                return (
+                  <div key={r.id} style={{ background:C.card, border:`1px solid ${open?rgba(C.ember,0.45):C.line}`, borderRadius:12, padding:"11px 13px" }}>
+                    <button className="de-btn" onClick={()=>setIndexOpen(o=>o===r.id?null:r.id)} style={{ width:"100%", background:"transparent", border:"none", padding:0, textAlign:"left", display:"flex", alignItems:"flex-start", gap:10, color:C.cream }}>
+                      <span style={{ fontFamily:MONO, fontSize:11, color:C.faint, marginTop:3, flexShrink:0 }}>{r.id}</span>
+                      <span style={{ flex:1, minWidth:0, display:"flex", flexDirection:"column", gap:3 }}>
+                        <span style={{ fontFamily:SERIF, fontWeight:600, fontSize:15 }}>{r.name}</span>
+                        <span style={{ fontSize:12, color:C.muted }}>{r.src.book}{r.page!==Infinity?`, p.${r.page}`:""} · {fmtCookTime(r.cookMin)}{r.serves?` · Serves ${r.serves}`:""}</span>
+                      </span>
+                      {right ? <span style={{ fontFamily:MONO, fontSize:11.5, color:C.ember, marginTop:2, flexShrink:0, maxWidth:"34%", textAlign:"right" }}>{right}</span>
+                             : <ChevronDown size={16} color={C.faint} style={{ transform:open?"rotate(180deg)":"none", flexShrink:0, marginTop:2 }} />}
+                    </button>
+                    {open && (
+                      <div style={{ marginTop:10, borderTop:`1px solid ${C.line}`, paddingTop:10 }}>
+                        {r.ref && <div style={{ fontFamily:MONO, fontSize:10.5, color:C.faint, letterSpacing:"0.3px", marginBottom:8, wordBreak:"break-all" }}>{r.ref}</div>}
+                        <div style={{ display:"flex", flexDirection:"column", gap:5 }}>
+                          {r.ings.map((x,i)=>(
+                            <div key={i} style={{ display:"flex", alignItems:"baseline", gap:8, fontSize:13.5, color:x.s?C.faint:C.cream }}>
+                              <span style={{ flex:1, minWidth:0 }}>{x.i}</span>
+                              <span style={{ fontFamily:MONO, fontSize:11.5, color:C.muted, flexShrink:0 }}>{amtPiece(x.q,x.u)}{x.s?" · staple":""}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              };
+              const chip = (on, label, onClick, key) => (
+                <button key={key||label} className="de-btn" onClick={onClick} style={{ background:on?rgba(C.ember,0.16):"transparent", border:`1px solid ${on?rgba(C.ember,0.55):C.line}`, color:on?C.ember:C.muted, borderRadius:99, padding:"6px 12px", fontSize:12.5, fontFamily:SANS }}>{label}</button>
+              );
+              const list = items => <div style={{ display:"flex", flexDirection:"column", gap:8 }}>{items}</div>;
+              const none = msg => <div style={{ fontSize:14, color:C.faint, padding:"4px 0" }}>{msg}</div>;
+              let body = null;
+              if(indexMode==="number"){
+                const rs = RECIPE_INDEX.byNum.filter(matchR);
+                body = rs.length ? list(rs.map(r=>recipeRow(r))) : none("No recipes match that.");
+              } else if(indexMode==="name"){
+                const rs = RECIPE_INDEX.byName.filter(matchR);
+                const groups = [];
+                for(const r of rs){ const c0=r.name.replace(/^[^a-z0-9]+/i,"")[0]||"#"; const L=/[a-z]/i.test(c0) ? c0.toUpperCase() : "#"; if(!groups.length || groups[groups.length-1][0]!==L) groups.push([L,[]]); groups[groups.length-1][1].push(r); }
+                body = rs.length ? (
+                  <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
+                    {groups.map(([L,items])=>(
+                      <div key={L}>
+                        <div style={{ ...eyebrow, marginBottom:7 }}>{L}</div>
+                        {list(items.map(r=>recipeRow(r)))}
+                      </div>
+                    ))}
+                  </div>
+                ) : none("No recipes match that.");
+              } else if(indexMode==="book"){
+                const bs = RECIPE_INDEX.books.map(b=>({ ...b, items: b.items.filter(matchR) })).filter(b=>b.items.length);
+                const forceOpen = !!qn;
+                let lastWeb = null;
+                body = bs.length ? (
+                  <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+                    {bs.map(b=>{
+                      const open = forceOpen || indexBook===b.book;
+                      const head = lastWeb!==b.web ? <div style={{ ...eyebrow, margin:"6px 0 2px" }}>{b.web?"WEBSITES":"BOOKS"}</div> : null;
+                      lastWeb = b.web;
+                      return (
+                        <div key={b.book}>
+                          {head}
+                          <div style={{ border:`1px solid ${C.line}`, borderRadius:14, padding:"10px 11px", background:C.cardEmpty, marginTop:head?8:0 }}>
+                            <button className="de-btn" onClick={()=>setIndexBook(o=>o===b.book?null:b.book)} style={{ width:"100%", background:"transparent", border:"none", padding:0, display:"flex", alignItems:"center", gap:10, textAlign:"left", color:C.cream }}>
+                              <span style={{ flex:1, minWidth:0, fontFamily:SANS, fontWeight:700, fontSize:14.5 }}>{b.book}</span>
+                              <span style={{ fontFamily:MONO, fontSize:11.5, color:C.muted }}>{b.items.length}</span>
+                              <ChevronDown size={16} color={C.faint} style={{ transform:open?"rotate(180deg)":"none", flexShrink:0 }} />
+                            </button>
+                            {open && <div style={{ marginTop:10 }}>{list(b.items.map(r=>recipeRow(r)))}</div>}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : none("No recipes match that.");
+              } else {
+                const sel = indexIng ? RECIPE_INDEX.ingredients.find(x=>x.name===indexIng) : null;
+                if(sel){
+                  body = (
+                    <div>
+                      <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:10 }}>
+                        <button className="de-btn" onClick={()=>{ setIndexIng(null); setIndexOpen(null); }} style={ghost}><ChevronLeft size={14}/> All ingredients</button>
+                      </div>
+                      <div style={{ fontFamily:SERIF, fontWeight:700, fontSize:20, marginBottom:3 }}>{sel.name.charAt(0).toUpperCase()+sel.name.slice(1)}</div>
+                      <div style={{ fontSize:12.5, color:C.muted, marginBottom:12 }}>{sel.uses.length} recipe{sel.uses.length!==1?"s":""}, heaviest use first. Amounts in cups, cans or whole items sort after the weighed ones.</div>
+                      {list(sel.uses.map(u=>recipeRow(u.r, u.amt||"to taste")))}
+                    </div>
+                  );
+                } else {
+                  const ings = RECIPE_INDEX.ingredients.filter(x=>!qn || x.name.includes(qn));
+                  body = ings.length ? (
+                    <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+                      {ings.map(x=>(
+                        <button key={x.name} className="de-btn" onClick={()=>{ setIndexIng(x.name); setIndexOpen(null); }} style={{ display:"flex", alignItems:"center", gap:10, background:C.card, border:`1px solid ${C.line}`, borderRadius:10, padding:"10px 13px", color:C.cream, textAlign:"left", fontFamily:SANS }}>
+                          <span style={{ flex:1, minWidth:0, fontSize:14.5 }}>{x.name.charAt(0).toUpperCase()+x.name.slice(1)}</span>
+                          <span style={{ fontFamily:MONO, fontSize:11.5, color:C.muted }}>{x.uses.length}</span>
+                          <ChevronRight size={15} color={C.faint} />
+                        </button>
+                      ))}
+                    </div>
+                  ) : none("No ingredients match that.");
+                }
+              }
+              return (
+                <div>
+                  <div style={{ ...eyebrow, marginBottom:6 }}>RECIPE INDEX · {CATALOGUE.length} recipes</div>
+                  <div style={{ fontSize:12.5, color:C.muted, marginBottom:12 }}>
+                    Every recipe in the catalogue. Tap one to see its ingredients.
+                  </div>
+                  <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginBottom:10 }}>
+                    {[["number","Number"],["book","Book"],["name","Name"],["ingredient","Ingredient"]].map(([k,label])=>chip(indexMode===k, label, ()=>{ setIndexMode(k); setIndexOpen(null); setIndexIng(null); }, k))}
+                  </div>
+                  {!(indexMode==="ingredient" && indexIng) && (
+                    <div style={{ position:"relative", marginBottom:12 }}>
+                      <input className="de-in" value={indexQuery} onChange={e=>setIndexQuery(e.target.value)} placeholder={indexMode==="ingredient"?"Find an ingredient":"Find a recipe, number or book"} style={{ ...inStyle, paddingRight:34 }} />
+                      {indexQuery && <button className="de-btn" onClick={()=>setIndexQuery("")} aria-label="clear" style={{ position:"absolute", right:6, top:"50%", transform:"translateY(-50%)", background:"transparent", border:"none", color:C.faint, padding:6 }}><X size={14}/></button>}
+                    </div>
+                  )}
+                  {body}
+                </div>
+              );
+            })()}
 
             {storedTab==="preserves" && (
               <div>
